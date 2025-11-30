@@ -8,6 +8,7 @@ This Docker setup allows you to run the Z-Image-Turbo model with a Gradio web in
 - **GPU**: NVIDIA GPU with at least 16GB VRAM
 - **Driver**: NVIDIA Driver 575.64.03 or compatible (CUDA 12.9 support)
 - **Docker**: Docker Engine with NVIDIA Container Toolkit installed
+- **Docker Compose**: Docker Compose v2.0+ (with GPU support)
 - **Disk Space**: At least 35GB free (32GB for model + container overhead)
 - **RAM**: 16GB+ recommended
 
@@ -45,19 +46,8 @@ deactivate
 ```
 This will download approximately 32GB of model files.
 
-### Method 2: Using Python
 
-```python
-from huggingface_hub import snapshot_download
-
-snapshot_download(
-    repo_id="Tongyi-MAI/Z-Image-Turbo",
-    local_dir="./models/Z-Image-Turbo",
-    local_dir_use_symlinks=False
-)
-```
-
-### Method 3: Manual Download from Hugging Face Website
+### Method 2: Manual Download from Hugging Face Website
 
 1. Visit: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo/tree/main
 2. Download all files in the repository
@@ -104,9 +94,61 @@ Verify the model files exist:
 ls -lh ~/models/Z-Image-Turbo/
 ```
 
-## 🔨 Step 3: Build the Docker Image
+## 🚀 Step 3: Run with Docker Compose (Recommended)
 
-Navigate to the project directory and build the image:
+Docker Compose simplifies the deployment process by managing all configuration in a single file.
+
+### Start the Service
+
+```bash
+cd ~/Projects/z_image_turbo_docker
+
+# Build and start the container
+docker compose up -d
+```
+
+This command will:
+1. Build the Docker image if it doesn't exist
+2. Create and start the container with all necessary configurations
+3. Run in detached mode (background)
+
+### View Logs
+
+```bash
+docker compose logs -f
+```
+
+### Stop the Service
+
+```bash
+docker compose down
+```
+
+### Restart the Service
+
+```bash
+docker compose restart
+```
+
+### Rebuild and Restart
+
+```bash
+docker compose up -d --build
+```
+
+### Configuration
+
+Edit `docker-compose.yml` to customize:
+- **Port mapping**: Change `7860:7860` to use a different host port
+- **Model path**: Modify the volume mount `~/models:/models`
+- **Environment variables**: Adjust `ENABLE_COMPILE`, `ATTENTION_BACKEND`, etc.
+- **Shared memory**: Change `shm_size` if needed
+
+## 🔨 Alternative: Manual Docker Commands
+
+If you prefer not to use Docker Compose, you can use traditional Docker commands.
+
+### Build the Docker Image
 
 ```bash
 cd ~/Projects/z_image_turbo_docker
@@ -117,9 +159,9 @@ docker build -t z-image-turbo:latest .
 
 **Note**: The build process installs PyTorch, diffusers, and other dependencies but does NOT download the model. The model will be mounted from your local directory at runtime.
 
-## 🚀 Step 4: Run the Docker Container
+### Run the Docker Container
 
-### Basic Run Command
+#### Basic Run Command
 
 ```bash
 docker run -d \
@@ -130,7 +172,7 @@ docker run -d \
   z-image-turbo:latest
 ```
 
-### Run Command with Additional Options
+#### Run Command with Additional Options
 
 ```bash
 docker run -d \
@@ -145,7 +187,7 @@ docker run -d \
   z-image-turbo:latest
 ```
 
-### Command Breakdown:
+#### Command Breakdown:
 - `--name z-image-turbo`: Names the container for easy reference
 - `--gpus all`: Grants access to all available GPUs
 - `-p 7860:7860`: Maps port 7860 (host) to 7860 (container) for Gradio interface
@@ -166,15 +208,22 @@ docker run -d \
 | `GRADIO_SERVER_NAME` | `0.0.0.0` | Gradio server host |
 | `GRADIO_SERVER_PORT` | `7860` | Gradio server port |
 
-## 🌐 Step 5: Access the Gradio Interface
+## 🌐 Step 4: Access the Gradio Interface
 
 1. **Wait for startup**: The container takes 30-60 seconds to initialize and load the model.
 
 2. **Check container logs**:
+
+   With Docker Compose:
+   ```bash
+   docker compose logs -f
+   ```
+
+   With Docker:
    ```bash
    docker logs -f z-image-turbo
    ```
-   
+
    Wait until you see:
    ```
    Pipeline loaded successfully!
@@ -204,33 +253,67 @@ docker run -d \
 
 ## 🔧 Container Management
 
-### View Container Logs
+### With Docker Compose (Recommended)
+
+#### View Container Logs
+```bash
+docker compose logs -f
+```
+
+#### Stop the Service
+```bash
+docker compose down
+```
+
+#### Start the Service
+```bash
+docker compose up -d
+```
+
+#### Restart the Service
+```bash
+docker compose restart
+```
+
+#### Rebuild and Restart
+```bash
+docker compose up -d --build
+```
+
+#### Access Container Shell (for debugging)
+```bash
+docker compose exec z-image-turbo /bin/bash
+```
+
+### With Docker Commands
+
+#### View Container Logs
 ```bash
 docker logs -f z-image-turbo
 ```
 
-### Stop the Container
+#### Stop the Container
 ```bash
 docker stop z-image-turbo
 ```
 
-### Start the Container
+#### Start the Container
 ```bash
 docker start z-image-turbo
 ```
 
-### Restart the Container
+#### Restart the Container
 ```bash
 docker restart z-image-turbo
 ```
 
-### Remove the Container
+#### Remove the Container
 ```bash
 docker stop z-image-turbo
 docker rm z-image-turbo
 ```
 
-### Access Container Shell (for debugging)
+#### Access Container Shell (for debugging)
 ```bash
 docker exec -it z-image-turbo /bin/bash
 ```
@@ -247,7 +330,7 @@ docker exec -it z-image-turbo /bin/bash
    ls -lh ~/models/Z-Image-Turbo/
    ```
 2. Check if `model_index.json` exists
-3. Ensure volume mount is correct: `-v ~/models:/models`
+3. Ensure volume mount is correct in `docker-compose.yml` or with `-v ~/models:/models`
 4. Re-download the model if files are missing
 
 ### Issue: "CUDA out of memory"
@@ -262,6 +345,13 @@ docker exec -it z-image-turbo /bin/bash
   nvidia-smi
   ```
 - Restart the container:
+
+  With Docker Compose:
+  ```bash
+  docker compose restart
+  ```
+
+  With Docker:
   ```bash
   docker restart z-image-turbo
   ```
@@ -279,6 +369,13 @@ sudo systemctl restart docker
 ### Issue: Container exits immediately
 
 **Check logs**:
+
+With Docker Compose:
+```bash
+docker compose logs
+```
+
+With Docker:
 ```bash
 docker logs z-image-turbo
 ```
@@ -292,14 +389,39 @@ docker logs z-image-turbo
 
 **Solutions**:
 1. Enable torch.compile (faster after first generation):
+
+   Edit `docker-compose.yml`:
+   ```yaml
+   environment:
+     - ENABLE_COMPILE=true
+   ```
+
+   Or with Docker:
    ```bash
    docker run -e ENABLE_COMPILE=true ...
    ```
+
 2. Try Flash Attention (if supported):
+
+   Edit `docker-compose.yml`:
+   ```yaml
+   environment:
+     - ATTENTION_BACKEND=flash
+   ```
+
+   Or with Docker:
    ```bash
    docker run -e ATTENTION_BACKEND=flash ...
    ```
+
 3. Ensure GPU is being used:
+
+   With Docker Compose:
+   ```bash
+   docker compose exec z-image-turbo nvidia-smi
+   ```
+
+   With Docker:
    ```bash
    docker exec z-image-turbo nvidia-smi
    ```
@@ -312,9 +434,17 @@ docker logs z-image-turbo
    sudo ufw allow 7860/tcp
    ```
 2. Ensure container is listening on 0.0.0.0:
+
+   With Docker Compose:
+   ```bash
+   docker compose logs | grep "Running on"
+   ```
+
+   With Docker:
    ```bash
    docker logs z-image-turbo | grep "Running on"
    ```
+
 3. Verify port mapping:
    ```bash
    docker ps | grep z-image-turbo
@@ -363,6 +493,7 @@ Expected generation times on different hardware:
 - **Model on Hugging Face**: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
 - **Diffusers Documentation**: https://huggingface.co/docs/diffusers
 - **Gradio Documentation**: https://gradio.app/docs
+- **Docker Compose Documentation**: https://docs.docker.com/compose/
 
 ## 📝 Notes
 
@@ -372,13 +503,15 @@ Expected generation times on different hardware:
 - First generation may be slower if torch.compile is enabled (warmup overhead)
 - The container automatically downloads additional dependencies on first run
 - Model files are read from the mounted volume and never modified
-- You can mount different model paths by changing the volume mount
+- You can mount different model paths by changing the volume mount in `docker-compose.yml`
 
 ## 🆘 Support
 
 If you encounter issues:
 1. Check the troubleshooting section above
-2. Review container logs: `docker logs z-image-turbo`
+2. Review container logs:
+   - Docker Compose: `docker compose logs`
+   - Docker: `docker logs z-image-turbo`
 3. Ensure your GPU drivers are up to date
 4. Verify model files are complete and correct
 5. Check Docker and NVIDIA Container Toolkit are properly installed

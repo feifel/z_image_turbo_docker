@@ -49,13 +49,14 @@ def load_pipeline():
     """Load the Z-Image-Turbo pipeline"""
     try:
         print("Initializing Z-Image-Turbo pipeline...")
+        torch.cuda.empty_cache()
+        
         pipe = ZImagePipeline.from_pretrained(
             MODEL_PATH,
             torch_dtype=torch.bfloat16,
             low_cpu_mem_usage=True,
         )
-        pipe.to("cuda")
-        
+
         # Set attention backend
         if ATTENTION_BACKEND == "flash":
             pipe.transformer.set_attention_backend("flash")
@@ -67,6 +68,10 @@ def load_pipeline():
             print("Compiling model for faster inference...")
             pipe.transformer.compile()
         
+        # [Optional] CPU Offloading
+        # Enable CPU offloading for memory-constrained devices.
+        pipe.enable_model_cpu_offload()
+
         print("Pipeline loaded successfully!")
         return pipe
     except Exception as e:
@@ -122,7 +127,7 @@ def generate_image(
         raise gr.Error(f"Generation failed: {str(e)}")
 
 # Create Gradio interface
-with gr.Blocks(title="Z-Image-Turbo", theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title="Z-Image-Turbo") as demo:
     gr.Markdown(
         """
         # 🎨 Z-Image-Turbo Image Generation

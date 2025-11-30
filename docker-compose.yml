@@ -1,0 +1,26 @@
+services:
+  z-image-turbo:
+    build: .
+    image: z-image-turbo:latest
+    container_name: z-image-turbo
+    ports:
+      - "7860:7860"
+    volumes:
+      - ./models:/models
+    environment:
+      - MODEL_PATH=/models/Z-Image-Turbo
+      - ENABLE_COMPILE=false
+      - ATTENTION_BACKEND=sdpa
+      - GRADIO_SERVER_NAME=0.0.0.0
+      - GRADIO_SERVER_PORT=7860
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      - TORCH_DTYPE=float16
+    shm_size: 8gb
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
